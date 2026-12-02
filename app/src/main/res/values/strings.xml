@@ -1,0 +1,12 @@
+<resources>
+    <string name="app_name">SevaFlow</string>
+    <string name="tagline">Encrypted charitable giving ledger</string>
+    <string name="sign_in_with_google">Sign in with Google</string>
+    <string name="create_account_with_google">Create Account with Google</string>
+    <string name="nav_give">Give</string>
+    <string name="nav_history">History</string>
+    <string name="nav_profile">Profile</string>
+    <string name="nav_admin">Admin</string>
+    <string name="encryption_badge">AES-256-GCM &amp; TLS 1.3 Protected</string>
+    <string name="error_generic_firestore">Unable to sync with secure vault. Please try again.</string>
+</resources>

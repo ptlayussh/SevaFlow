@@ -1,0 +1,154 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default-deny all reads and writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedAdminEmail() {
+      return isSignedIn() &&
+             request.auth.token.email == 'patelayush0010@gmail.com' &&
+             request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedAdminEmail();
+    }
+
+    function isValidDonorProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.fullName is string && data.fullName.size() >= 2 && data.fullName.size() <= 80 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.preferredCause is string && data.preferredCause.size() >= 2 && data.preferredCause.size() <= 60 &&
+             data.totalDonatedCents is int && data.totalDonatedCents >= 0 && data.totalDonatedCents <= 10000000000 &&
+             data.donationCount is int && data.donationCount >= 0 && data.donationCount <= 1000000 &&
+             (!('phone' in data) || (data.phone is string && data.phone.size() <= 30)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 200)) &&
+             (!('city' in data) || (data.city is string && data.city.size() <= 60)) &&
+             (!('country' in data) || (data.country is string && data.country.size() <= 60)) &&
+             (!('taxId' in data) || (data.taxId is string && data.taxId.size() <= 40)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    function isValidDonationRecord(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.donorName is string && data.donorName.size() >= 2 && data.donorName.size() <= 80 &&
+             data.donorEmail is string && data.donorEmail.size() >= 3 && data.donorEmail.size() <= 120 &&
+             data.causeId is string && data.causeId.size() >= 2 && data.causeId.size() <= 60 &&
+             data.causeTitle is string && data.causeTitle.size() >= 2 && data.causeTitle.size() <= 100 &&
+             (!('receiverName' in data) || (data.receiverName is string && data.receiverName.size() <= 100)) &&
+             data.amountCents is int && data.amountCents >= 100 && data.amountCents <= 100000000 &&
+             data.currency is string && data.currency in ['INR', 'USD'] &&
+             data.paymentMethodBrand is string && data.paymentMethodBrand.size() >= 2 && data.paymentMethodBrand.size() <= 40 &&
+             data.cardLast4 is string && data.cardLast4.size() == 4 &&
+             data.gatewayProvider is string && data.gatewayProvider.size() >= 3 && data.gatewayProvider.size() <= 80 &&
+             data.gatewayTransactionId is string && data.gatewayTransactionId.size() >= 6 && data.gatewayTransactionId.size() <= 120 &&
+             data.encryptionAlgorithm is string && data.encryptionAlgorithm == 'AES-256-GCM' &&
+             data.encryptedPayloadCiphertext is string && data.encryptedPayloadCiphertext.size() >= 16 && data.encryptedPayloadCiphertext.size() <= 1024 &&
+             data.encryptionIv is string && data.encryptionIv.size() >= 12 && data.encryptionIv.size() <= 64 &&
+             data.payloadSha256 is string && data.payloadSha256.size() == 64 &&
+             data.paymentStatus is string && data.paymentStatus in ['COMPLETED', 'VERIFIED'] &&
+             (!('dedicationNote' in data) || (data.dedicationNote is string && data.dedicationNote.size() <= 200)) &&
+             data.createdAt is timestamp && data.createdAt <= request.time &&
+             data.updatedAt is timestamp && data.updatedAt <= request.time;
+    }
+
+    // Admin registry (disabled; admin authorization is strictly patelayush0010@gmail.com only)
+    match /admins/{adminId} {
+      allow read, write: if false;
+    }
+
+    // Donor Profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isSignedIn() && (isVerifiedAdminEmail() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(userId) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'fullName', 'email', 'preferredCause',
+                         'totalDonatedCents', 'donationCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'fullName', 'email', 'phone', 'address', 'city',
+                         'country', 'preferredCause', 'taxId', 'totalDonatedCents',
+                         'donationCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().totalDonatedCents == 0 &&
+                       incoming().donationCount == 0 &&
+                       isValidDonorProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       isValidId(userId) &&
+                       isValidDonorProfile(incoming()) &&
+                       request.auth.uid == userId &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       (
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'fullName', 'email', 'phone', 'address', 'city',
+                           'country', 'preferredCause', 'taxId', 'updatedAt'
+                         ]) ||
+                         (
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'totalDonatedCents', 'donationCount', 'updatedAt'
+                           ]) &&
+                           incoming().totalDonatedCents > existing().totalDonatedCents &&
+                           incoming().donationCount == existing().donationCount + 1
+                         )
+                       );
+
+      allow delete: if isSignedIn() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+    }
+
+    // Encrypted Donation Ledger (Immutable after creation)
+    match /donations/{donationId} {
+      allow get: if isSignedIn() && isValidId(donationId) && (resource.data.userId == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (isVerifiedAdminEmail() || resource.data.userId == request.auth.uid);
+
+      allow create: if isSignedIn() &&
+                       isValidId(donationId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().keys().hasAll([
+                         'userId', 'donorName', 'donorEmail', 'causeId', 'causeTitle',
+                         'amountCents', 'currency', 'paymentMethodBrand', 'cardLast4',
+                         'gatewayProvider', 'gatewayTransactionId', 'encryptionAlgorithm',
+                         'encryptedPayloadCiphertext', 'encryptionIv', 'payloadSha256',
+                         'paymentStatus', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'donorName', 'donorEmail', 'causeId', 'causeTitle',
+                         'receiverName', 'amountCents', 'currency', 'paymentMethodBrand',
+                         'cardLast4', 'gatewayProvider', 'gatewayTransactionId',
+                         'encryptionAlgorithm', 'encryptedPayloadCiphertext', 'encryptionIv',
+                         'payloadSha256', 'paymentStatus', 'dedicationNote', 'createdAt',
+                         'updatedAt'
+                       ]) &&
+                       existsAfter(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+                       isValidDonationRecord(incoming());
+
+      allow update, delete: if false;
+    }
+  }
+}

@@ -1,0 +1,197 @@
+{
+  "entities": {
+    "DonorProfile": {
+      "title": "Donor Profile",
+      "description": "Authenticated donor profile storing contact details, preferred cause, and cumulative giving totals.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the donor."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "Full legal or display name of the donor."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified email address of the donor."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Optional phone number for donation receipts."
+        },
+        "address": {
+          "type": "string",
+          "description": "Optional street address for tax receipts."
+        },
+        "city": {
+          "type": "string",
+          "description": "Optional city name."
+        },
+        "country": {
+          "type": "string",
+          "description": "Optional country name."
+        },
+        "preferredCause": {
+          "type": "string",
+          "description": "Donor's preferred charitable focus area."
+        },
+        "taxId": {
+          "type": "string",
+          "description": "Optional tax deduction identifier."
+        },
+        "totalDonatedCents": {
+          "type": "integer",
+          "description": "Cumulative donated amount in cents."
+        },
+        "donationCount": {
+          "type": "integer",
+          "description": "Total number of completed donations."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "fullName",
+        "email",
+        "preferredCause",
+        "totalDonatedCents",
+        "donationCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DonationRecord": {
+      "title": "Donation Record",
+      "description": "Immutable, AES-256-GCM encrypted donation transaction ledger record.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the donor."
+        },
+        "donorName": {
+          "type": "string",
+          "description": "Donor display name at time of transaction."
+        },
+        "donorEmail": {
+          "type": "string",
+          "description": "Donor email at time of transaction."
+        },
+        "causeId": {
+          "type": "string",
+          "description": "Identifier of the charitable campaign."
+        },
+        "causeTitle": {
+          "type": "string",
+          "description": "Title of the charitable campaign."
+        },
+        "receiverName": {
+          "type": "string",
+          "description": "Name of the receiver or receiving charity organization."
+        },
+        "amountCents": {
+          "type": "integer",
+          "description": "Donation amount in minor currency units (paise/cents)."
+        },
+        "currency": {
+          "type": "string",
+          "enum": ["INR", "USD"],
+          "description": "Transaction currency code."
+        },
+        "paymentMethodBrand": {
+          "type": "string",
+          "description": "Masked payment instrument brand (e.g., UPI, Visa, Mastercard)."
+        },
+        "cardLast4": {
+          "type": "string",
+          "description": "Last 4 characters of masked payment instrument."
+        },
+        "gatewayProvider": {
+          "type": "string",
+          "description": "Payment gateway processor identifier."
+        },
+        "gatewayTransactionId": {
+          "type": "string",
+          "description": "Tokenized payment gateway transaction ID."
+        },
+        "encryptionAlgorithm": {
+          "type": "string",
+          "enum": ["AES-256-GCM"],
+          "description": "Symmetric authenticated encryption cipher used for payload sealing."
+        },
+        "encryptedPayloadCiphertext": {
+          "type": "string",
+          "description": "Base64-encoded AES-256-GCM encrypted transaction payload."
+        },
+        "encryptionIv": {
+          "type": "string",
+          "description": "Base64-encoded 12-byte GCM initialization vector."
+        },
+        "payloadSha256": {
+          "type": "string",
+          "description": "64-character hex SHA-256 integrity digest of the encrypted envelope."
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["COMPLETED", "VERIFIED"],
+          "description": "Settlement status."
+        },
+        "dedicationNote": {
+          "type": "string",
+          "description": "Optional donor message or tribute."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated creation timestamp (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server-generated update timestamp (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "donorName",
+        "donorEmail",
+        "causeId",
+        "causeTitle",
+        "amountCents",
+        "currency",
+        "paymentMethodBrand",
+        "cardLast4",
+        "gatewayProvider",
+        "gatewayTransactionId",
+        "encryptionAlgorithm",
+        "encryptedPayloadCiphertext",
+        "encryptionIv",
+        "payloadSha256",
+        "paymentStatus",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/DonorProfile" },
+      "description": "Donor profile records keyed by Firebase Auth UID; readable by owner or verified admin."
+    },
+    "/donations/{donationId}": {
+      "schema": { "$ref": "#/entities/DonationRecord" },
+      "description": "Immutable encrypted donation ledger records; readable by owner or verified admin."
+    }
+  }
+}
